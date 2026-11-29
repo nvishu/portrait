@@ -8,16 +8,16 @@
    block reading image pixels from file://.
    ============================================================ */
 const IMAGES = [
-  "data/1.png",
-  "data/2.png",
-  "data/3.png",
-  "data/4.png",
-  "data/5.png"
+  "data/1.jpg",
+  "data/2.jpg",
+  "data/3.jpg",
+  "data/4.jpg",
+  "data/5.jpg"
 ];
-const INTERVAL   = 5000;   // ms each photo stays
-const MAX_CELLS  = 9000;   // detail: higher = finer but heavier
+const INTERVAL   = 3000;   // ms per photo, start of one change to the next (5 photos = 15s)
+const MAX_CELLS  = window.innerWidth < 700 ? 9000 : 18000;   // detail: higher = finer but heavier
 const RAMP       = ".,:;+*#%@";   // dim -> bright characters
-const BREAK_TIME = 650;    // ms characters drift apart before reforming
+const BREAK_TIME = 700;    // ms characters drift apart before reforming
 /* ============================================================ */
 
 const cv = document.getElementById("stage");
@@ -62,8 +62,8 @@ function buildTargets(img) {
   const maxW = W * 0.92, maxH = H * 0.84;
   const s = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
   const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-  cell = Math.max(4.5, Math.sqrt((dw * dh) / MAX_CELLS));
-  fontPx = cell * 1.25;
+  cell = Math.max(3.2, Math.sqrt((dw * dh) / MAX_CELLS));
+  fontPx = cell * 1.3;
   const cols = Math.max(8, Math.floor(dw / cell));
   const rows = Math.max(8, Math.floor(dh / cell));
   const ox = (W - cols * cell) / 2;
@@ -109,7 +109,7 @@ function applyTargets(targets) {
     if (!p) {
       p = particles[i] = {
         x: Math.random() * W, y: Math.random() * H,
-        vx: 0, vy: 0, a: 0, k: 0.035 + Math.random() * 0.05
+        vx: 0, vy: 0, a: 0, k: 0.011 + Math.random() * 0.02
       };
     }
     p.tx = t.x; p.ty = t.y; p.ci = t.ci; p.ch = RAMP[t.ci];
@@ -123,21 +123,21 @@ function applyTargets(targets) {
 }
 
 function showImage(index, explode) {
-  cur = index;
+  cur = index; lastSwitch = now;
   updateDots();
   const go = () => {
     try { applyTargets(buildTargets(images[cur])); }
     catch (e) { fail("Your browser blocked reading the image pixels. Open this page through a local server (for example VS Code Live Server) instead of double-clicking the file."); }
-    phase = "idle"; lastSwitch = now;
+    phase = "idle";
   };
   if (!explode) { go(); return; }
   phase = "break"; breakUntil = now + BREAK_TIME;
   for (const p of particles) {
     const a = Math.random() * Math.PI * 2;
     const dx = p.x - W / 2, dy = p.y - H / 2, d = Math.hypot(dx, dy) || 1;
-    const sp = 2 + Math.random() * 9;
-    p.vx += Math.cos(a) * sp + (dx / d) * 4;
-    p.vy += Math.sin(a) * sp + (dy / d) * 4;
+    const sp = 1 + Math.random() * 4.5;
+    p.vx += Math.cos(a) * sp + (dx / d) * 2;
+    p.vy += Math.sin(a) * sp + (dy / d) * 2;
   }
   pendingGo = go;
 }
@@ -157,7 +157,7 @@ function frame(t) {
 
   const R = Math.max(90, cell * 15), R2 = R * R;
   const breaking = phase === "break";
-  const damp = breaking ? 0.975 : 0.86;
+  const damp = breaking ? 0.97 : 0.885;
 
   ctx.clearRect(0, 0, W, H);
   ctx.font = `${fontPx}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`;
@@ -172,7 +172,7 @@ function frame(t) {
       p.vx += (p.tx - p.x) * p.k * dt;
       p.vy += (p.ty - p.y) * p.k * dt;
     } else {                                           // gentle swirl while apart
-      p.vx += (Math.random() - 0.5) * 0.5; p.vy += (Math.random() - 0.5) * 0.5;
+      p.vx += (Math.random() - 0.5) * 0.3; p.vy += (Math.random() - 0.5) * 0.3;
     }
     const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
     if (d2 < R2 && d2 > 0.01) {                        // cursor scatters characters
@@ -219,7 +219,7 @@ function buildDots() {
 function updateDots() {
   [...dotsEl.children].forEach((d, i) => {
     d.classList.remove("on", "done"); void d.offsetWidth;
-    d.style.setProperty("--dur", INTERVAL + BREAK_TIME + "ms");
+    d.style.setProperty("--dur", INTERVAL + "ms");
     if (i === cur) d.classList.add("on"); else if (i < cur) d.classList.add("done");
   });
 }
