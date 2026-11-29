@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Living ASCII Portrait</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="Portrait made of moving characters" role="img"></canvas>
+
+  <p id="msg" class="msg" hidden></p>
+
+  <div class="ui">
+    <div id="dots" class="dots" aria-label="Choose portrait"></div>
+    <button id="toggle" class="toggle" type="button" aria-pressed="false">
+      <span class="swatch" aria-hidden="true"></span>
+      <span id="toggleLabel">Original colors</span>
+    </button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
