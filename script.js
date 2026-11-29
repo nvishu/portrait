@@ -1,7 +1,7 @@
 /* ============================================================
    LIVING ASCII PORTRAIT
    1. Put your photos in the /data folder.
-   2. List them below. Every INTERVAL ms the characters break
+   2. List them below. Every HOLD_TIME the characters break
       apart and reform into the next photo.
    NOTE: open the page through a local server (e.g. VS Code
    "Live Server"), not by double-clicking the file; browsers
@@ -14,7 +14,8 @@ const IMAGES = [
   "data/4.png",
   "data/5.png"
 ];
-const INTERVAL   = 3000;   // ms per photo, start of one change to the next (5 photos = 15s)
+const HOLD_TIME   = 3000;   // ms the finished photo stays clear on screen (3000 = 3s)
+const FORM_TIME   = 1800;   // ms the characters need to settle into the face
 const MAX_CELLS  = window.innerWidth < 700 ? 9000 : 18000;   // detail: higher = finer but heavier
 const RAMP       = ".,:;+*#%@";   // dim -> bright characters
 const BREAK_TIME = 700;    // ms characters drift apart before reforming
@@ -132,12 +133,12 @@ function applyTargets(targets) {
 }
 
 function showImage(index, explode) {
-  cur = index; lastSwitch = now;
+  cur = index;
   updateDots();
   const go = () => {
     try { applyTargets(buildTargets(images[cur])); }
     catch (e) { fail("Your browser blocked reading the image pixels. Open this page through a local server (for example VS Code Live Server) instead of double-clicking the file."); }
-    phase = "idle";
+    phase = "idle"; lastSwitch = now;
   };
   if (!explode) { go(); return; }
   phase = "break"; breakUntil = now + BREAK_TIME;
@@ -157,7 +158,7 @@ function frame(t) {
   const dt = Math.min(2, (t - (frame.last || t)) / 16.67); frame.last = t; now = t;
 
   if (phase === "break" && t >= breakUntil && pendingGo) { const g = pendingGo; pendingGo = null; g(); }
-  else if (phase === "idle" && images.length > 1 && t - lastSwitch > INTERVAL) showImage((cur + 1) % images.length, true);
+  else if (phase === "idle" && images.length > 1 && t - lastSwitch > FORM_TIME + HOLD_TIME) showImage((cur + 1) % images.length, true);
 
   const prevMix = mix;
   mix += (mixTarget - mix) * Math.min(1, 0.07 * dt);
@@ -228,7 +229,7 @@ function buildDots() {
 function updateDots() {
   [...dotsEl.children].forEach((d, i) => {
     d.classList.remove("on", "done"); void d.offsetWidth;
-    d.style.setProperty("--dur", INTERVAL + "ms");
+    d.style.setProperty("--dur", (BREAK_TIME + FORM_TIME + HOLD_TIME) + "ms");
     if (i === cur) d.classList.add("on"); else if (i < cur) d.classList.add("done");
   });
 }
