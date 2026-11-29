@@ -8,11 +8,11 @@
    block reading image pixels from file://.
    ============================================================ */
 const IMAGES = [
-  "data/1.jpg",
-  "data/2.jpg",
-  "data/3.jpg",
-  "data/4.jpg",
-  "data/5.jpg"
+  "data/1.png",
+  "data/2.png",
+  "data/3.png",
+  "data/4.png",
+  "data/5.png"
 ];
 const INTERVAL   = 3000;   // ms per photo, start of one change to the next (5 photos = 15s)
 const MAX_CELLS  = window.innerWidth < 700 ? 9000 : 18000;   // detail: higher = finer but heavier
