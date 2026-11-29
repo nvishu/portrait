@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Living ASCII Portrait</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,18 +12,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="stage" aria-label="Portrait made of moving characters" role="img"></canvas>
-
+  <canvas id="stage" aria-label="A portrait made of thousands of moving characters" role="img"></canvas>
   <div id="ring" class="ring" aria-hidden="true"></div>
 
+  <p id="hint" class="hint">Move your cursor across the portrait</p>
   <p id="msg" class="msg" hidden></p>
 
-  <div class="ui">
-    <div id="dots" class="dots" aria-label="Choose portrait"></div>
-    <button id="toggle" class="toggle" type="button" aria-pressed="false">
-      <span class="swatch" aria-hidden="true"></span>
-      <span id="toggleLabel">Original colors</span>
-    </button>
+  <div id="ui" class="ui">
+    <div class="left">
+      <span id="count" class="count">01 / 01</span>
+      <div id="dots" class="dots" aria-label="Choose portrait"></div>
+    </div>
+
+    <div class="right">
+      <button id="pause" class="icon-btn" type="button" aria-label="Pause slideshow" title="Pause / play (Space)">
+        <svg class="i-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        <svg class="i-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      </button>
+
+      <button id="toggle" class="toggle" type="button" aria-pressed="false" title="Switch colors (C)">
+        <span class="swatch" aria-hidden="true"></span>
+        <span id="toggleLabel">Original colors</span>
+      </button>
+
+      <button id="full" class="icon-btn" type="button" aria-label="Fullscreen" title="Fullscreen (F)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
   </div>
 
   <script src="script.js"></script>
