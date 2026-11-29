@@ -25,8 +25,8 @@ const MAX_CELLS = window.innerWidth < 700 ? 11000 : 20000;  // detail: higher = 
 const RAMP      = ".,:;+*#%@";                              // dim -> bright characters
 
 /* ---- CURSOR / TOUCH REACTION ---- */
-const CURSOR_RADIUS   = 0.17;  // reaction radius as a fraction of the screen's short side
-const CURSOR_PUSH     = 11;    // how hard dots are pushed away
+const CURSOR_RADIUS   = 0.06;  // reaction radius as a fraction of the screen's short side
+const CURSOR_PUSH     = 6;    // how hard dots are pushed away
 const CURSOR_SWIRL    = 2.6;   // sideways swirl around the cursor
 const CURSOR_DRAG     = 0.24;  // dots get carried along by cursor speed
 /* ================================================================== */
