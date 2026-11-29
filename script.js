@@ -8,17 +8,23 @@
    block reading image pixels from file://.
    ============================================================ */
 const IMAGES = [
-  "data/1.png",
-  "data/2.png",
-  "data/3.png",
-  "data/4.png",
-  "data/5.png"
+  "data/1.jpg",
+  "data/2.jpg",
+  "data/3.jpg",
+  "data/4.jpg",
+  "data/5.jpg"
 ];
-const HOLD_TIME   = 3000;   // ms the finished photo stays clear on screen (3000 = 3s)
-const FORM_TIME   = 1800;   // ms the characters need to settle into the face
+/* ---- TIMING (all in milliseconds, 1000 = 1 second) ----
+   One photo = BREAK_TIME + FORM_TIME + HOLD_TIME.
+   BREAK_TIME : characters drift apart
+   FORM_TIME  : characters slowly gather into the new face
+   HOLD_TIME  : the finished face stays perfectly clear
+   Default: 0.8s + 2.5s + 3s = 6.3s per photo.            */
+const BREAK_TIME = 800;
+const FORM_TIME  = 2500;
+const HOLD_TIME  = 3000;
 const MAX_CELLS  = window.innerWidth < 700 ? 9000 : 18000;   // detail: higher = finer but heavier
 const RAMP       = ".,:;+*#%@";   // dim -> bright characters
-const BREAK_TIME = 700;    // ms characters drift apart before reforming
 /* ============================================================ */
 
 const cv = document.getElementById("stage");
@@ -39,7 +45,7 @@ let images = [];
 let cur = 0;
 let particles = [];
 let phase = "idle";            // "break" | "idle"
-let breakUntil = 0, lastSwitch = 0, now = 0;
+let breakStart = 0, formStart = 0, now = performance.now();
 let mix = 0, mixTarget = 0;    // 0 = black & white, 1 = original colors
 
 /* ---------- loading ---------- */
@@ -107,58 +113,66 @@ function buildTargets(img) {
   return out;
 }
 
-/* ---------- particles ---------- */
+/* ---------- particles (fixed timeline, not physics) ---------- */
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
 function applyTargets(targets) {
-  for (let i = targets.length - 1; i > 0; i--) {       // shuffle: chaotic, organic flight paths
+  for (let i = targets.length - 1; i > 0; i--) {       // shuffle: organic flight paths
     const j = (Math.random() * (i + 1)) | 0;
     [targets[i], targets[j]] = [targets[j], targets[i]];
   }
+  formStart = now;
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
     let p = particles[i];
     if (!p) {
-      p = particles[i] = {
-        x: Math.random() * W, y: Math.random() * H,
-        vx: 0, vy: 0, a: 0, k: 0.011 + Math.random() * 0.02
-      };
+      const x = Math.random() * W, y = Math.random() * H;
+      p = particles[i] = { bx: x, by: y, ox: 0, oy: 0, vx: 0, vy: 0, a: 0 };
     }
-    p.tx = t.x; p.ty = t.y; p.ci = t.ci; p.ch = RAMP[t.ci];
+    p.fx = p.bx; p.fy = p.by;
+    p.tx = t.x; p.ty = t.y;
+    p.dl = Math.random() * 0.4 * FORM_TIME;            // staggered start
+    p.du = 0.6 * FORM_TIME;                            // every particle is home by FORM_TIME
+    p.sx = (Math.random() - 0.5) * 140; p.sy = (Math.random() - 0.5) * 140;  // swirl size
+    p.ci = t.ci; p.ch = RAMP[t.ci];
     p.gray = t.gray; p.r = t.r; p.g = t.g; p.b = t.b;
     p.ta = 1; p.sm = -1;
   }
-  for (let i = targets.length; i < particles.length; i++) {
-    particles[i].ta = 0;                                // surplus characters fade out
-    particles[i].tx = particles[i].x; particles[i].ty = particles[i].y;
+  for (let i = targets.length; i < particles.length; i++) {   // surplus fades out in place
+    const p = particles[i];
+    p.ta = 0; p.fx = p.tx = p.bx; p.fy = p.ty = p.by; p.dl = 0; p.du = 1;
   }
+}
+
+function go() {
+  try { applyTargets(buildTargets(images[cur])); }
+  catch (e) { fail("Your browser blocked reading the image pixels. Open this page through a local server (for example VS Code Live Server) instead of double-clicking the file."); }
+  phase = "idle";
 }
 
 function showImage(index, explode) {
   cur = index;
   updateDots();
-  const go = () => {
-    try { applyTargets(buildTargets(images[cur])); }
-    catch (e) { fail("Your browser blocked reading the image pixels. Open this page through a local server (for example VS Code Live Server) instead of double-clicking the file."); }
-    phase = "idle"; lastSwitch = now;
-  };
   if (!explode) { go(); return; }
-  phase = "break"; breakUntil = now + BREAK_TIME;
+  phase = "break"; breakStart = now;
   for (const p of particles) {
-    const a = Math.random() * Math.PI * 2;
-    const dx = p.x - W / 2, dy = p.y - H / 2, d = Math.hypot(dx, dy) || 1;
-    const sp = 1 + Math.random() * 4.5;
-    p.vx += Math.cos(a) * sp + (dx / d) * 2;
-    p.vy += Math.sin(a) * sp + (dy / d) * 2;
+    const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 160;
+    p.fx = p.bx; p.fy = p.by;
+    p.bsx = p.bx + Math.cos(ang) * dist; p.bsy = p.by + Math.sin(ang) * dist;
   }
-  pendingGo = go;
 }
-let pendingGo = null;
 
 /* ---------- frame loop ---------- */
 function frame(t) {
   const dt = Math.min(2, (t - (frame.last || t)) / 16.67); frame.last = t; now = t;
 
-  if (phase === "break" && t >= breakUntil && pendingGo) { const g = pendingGo; pendingGo = null; g(); }
-  else if (phase === "idle" && images.length > 1 && t - lastSwitch > FORM_TIME + HOLD_TIME) showImage((cur + 1) % images.length, true);
+  if (phase === "break" && t - breakStart >= BREAK_TIME) {
+    for (const p of particles) { p.bx = p.bsx; p.by = p.bsy; }
+    go();
+  } else if (phase === "idle" && images.length > 1 && t - formStart >= FORM_TIME + HOLD_TIME) {
+    showImage((cur + 1) % images.length, true);
+  }
 
   const prevMix = mix;
   mix += (mixTarget - mix) * Math.min(1, 0.07 * dt);
@@ -167,38 +181,44 @@ function frame(t) {
 
   const R = Math.max(90, cell * 15), R2 = R * R;
   const breaking = phase === "break";
-  const damp = breaking ? 0.97 : 0.885;
+  const be = breaking ? easeOut(clamp((t - breakStart) / BREAK_TIME, 0, 1)) : 0;
+  const formed = !breaking && t - formStart >= FORM_TIME;
 
   ctx.clearRect(0, 0, W, H);
   ctx.font = `${fontPx}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
 
-  let alive = 0, lastAlpha = 1, lastStyle = "";
+  let lastAlpha = 1, lastStyle = "";
   ctx.globalAlpha = 1;
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
 
-    if (!breaking) {
-      p.vx += (p.tx - p.x) * p.k * dt;
-      p.vy += (p.ty - p.y) * p.k * dt;
-    } else {                                           // gentle swirl while apart
-      p.vx += (Math.random() - 0.5) * 0.3; p.vy += (Math.random() - 0.5) * 0.3;
+    if (breaking) {                                     // drift apart
+      p.bx = p.fx + (p.bsx - p.fx) * be; p.by = p.fy + (p.bsy - p.fy) * be;
+    } else if (formed) {                                // finished: rest exactly on target
+      p.bx = p.tx; p.by = p.ty;
+    } else {                                            // slowly gather with a gentle curve
+      const pr = clamp((t - formStart - p.dl) / p.du, 0, 1), e = easeInOut(pr), sw = Math.sin(Math.PI * pr);
+      p.bx = p.fx + (p.tx - p.fx) * e + sw * p.sx;
+      p.by = p.fy + (p.ty - p.fy) * e + sw * p.sy;
     }
-    const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
-    if (d2 < R2 && d2 > 0.01) {                        // cursor scatters characters
-      const d = Math.sqrt(d2), f = (1 - d / R);
-      p.vx += (dx / d) * f * f * 7 * dt;
-      p.vy += (dy / d) * f * f * 7 * dt;
-    }
-    p.vx *= damp; p.vy *= damp;
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    p.a += (p.ta - p.a) * Math.min(1, 0.08 * dt);
-    if (p.ta === 0 && p.a < 0.02) continue;
-    alive++;
 
-    if (Math.random() < 0.003) {                       // living shimmer
-      const n = clamp(p.ci + (Math.random() < 0.5 ? -1 : 1), 0, RAMP.length - 1);
-      p.ch = RAMP[n];
+    // cursor / finger scatter, springs back by itself
+    const px = p.bx + p.ox, py = p.by + p.oy;
+    const dx = px - mouse.x, dy = py - mouse.y, d2 = dx * dx + dy * dy;
+    if (d2 < R2 && d2 > 0.01) {
+      const d = Math.sqrt(d2), f = 1 - d / R;
+      p.vx += (dx / d) * f * f * 7 * dt; p.vy += (dy / d) * f * f * 7 * dt;
+    }
+    p.vx += -p.ox * 0.06 * dt; p.vy += -p.oy * 0.06 * dt;
+    p.vx *= 0.88; p.vy *= 0.88;
+    p.ox += p.vx * dt; p.oy += p.vy * dt;
+
+    p.a += (p.ta - p.a) * Math.min(1, 0.06 * dt);
+    if (p.ta === 0 && p.a < 0.02) continue;
+
+    if (Math.random() < 0.003) {                        // living shimmer
+      p.ch = RAMP[clamp(p.ci + (Math.random() < 0.5 ? -1 : 1), 0, RAMP.length - 1)];
     }
     if (p.sm !== mix || mixing) {
       p.sm = mix;
@@ -208,10 +228,10 @@ function frame(t) {
     const al = p.a > 0.98 ? 1 : p.a;
     if (al !== lastAlpha) { ctx.globalAlpha = al; lastAlpha = al; }
     if (p.style !== lastStyle) { ctx.fillStyle = p.style; lastStyle = p.style; }
-    ctx.fillText(p.ch, p.x, p.y);
+    ctx.fillText(p.ch, p.bx + p.ox, p.by + p.oy);
   }
   ctx.globalAlpha = 1;
-  if (alive < particles.length * 0.7 && phase === "idle") particles = particles.filter(p => p.ta !== 0 || p.a >= 0.02);
+  if (formed && particles.length && particles[particles.length - 1].ta === 0) particles = particles.filter(p => p.ta !== 0 || p.a >= 0.02);
   requestAnimationFrame(frame);
 }
 
