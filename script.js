@@ -8,11 +8,11 @@
    block reading image pixels from file://.
    ============================================================ */
 const IMAGES = [
-  "data/1.png",
-  "data/2.png",
-  "data/3.png",
-  "data/4.png",
-  "data/5.png"
+  "data/1.jpg",
+  "data/2.jpg",
+  "data/3.jpg",
+  "data/4.jpg",
+  "data/5.jpg"
 ];
 const INTERVAL   = 3000;   // ms per photo, start of one change to the next (5 photos = 15s)
 const MAX_CELLS  = window.innerWidth < 700 ? 9000 : 18000;   // detail: higher = finer but heavier
@@ -26,6 +26,8 @@ const btn = document.getElementById("toggle");
 const btnLabel = document.getElementById("toggleLabel");
 const dotsEl = document.getElementById("dots");
 const msg = document.getElementById("msg");
+const ring = document.getElementById("ring");
+const ui = document.querySelector(".ui");
 
 const GRAY = Array.from({ length: 256 }, (_, i) => `rgb(${i},${i},${i})`);
 const mouse = { x: -9999, y: -9999 };
@@ -59,7 +61,7 @@ function resize() {
 
 /* ---------- image -> character targets ---------- */
 function buildTargets(img) {
-  const maxW = W * 0.92, maxH = H * 0.84;
+  const maxW = W * 0.98, maxH = H * 0.94;   // edges are feathered away, so go big
   const s = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
   const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
   cell = Math.max(3.2, Math.sqrt((dw * dh) / MAX_CELLS));
@@ -67,7 +69,10 @@ function buildTargets(img) {
   const cols = Math.max(8, Math.floor(dw / cell));
   const rows = Math.max(8, Math.floor(dh / cell));
   const ox = (W - cols * cell) / 2;
-  const oy = (H - rows * cell) / 2 - Math.min(18, H * 0.02);
+  const oy = (H - rows * cell) / 2;
+  const rr = Math.max(90, cell * 15);
+  ring.style.width = ring.style.height = rr * 2 + "px";
+  ring.style.margin = `${-rr}px 0 0 ${-rr}px`;
 
   const off = document.createElement("canvas");
   off.width = cols; off.height = rows;
@@ -81,7 +86,11 @@ function buildTargets(img) {
       const i = (y * cols + x) * 4;
       const r = data[i], g = data[i + 1], b = data[i + 2];
       const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      const v = Math.pow(clamp((lum - 0.07) * 1.3, 0, 1), 0.85);
+      // feather: fade to pure black toward the photo edges so no rectangle ever shows
+      const nx = (x + 0.5) / cols * 2 - 1, ny = (y + 0.5) / rows * 2 - 1;
+      const ed = Math.pow(Math.pow(Math.abs(nx), 3) + Math.pow(Math.abs(ny), 3), 1 / 3);
+      const m = clamp((1 - ed) / 0.38, 0, 1), mask = m * m * (3 - 2 * m);
+      const v = Math.pow(clamp((lum - 0.07) * 1.3, 0, 1), 0.85) * mask;
       if (v < 0.06) continue;                       // keep the background black
       const k = v / Math.max(lum, 0.03);            // brighten color to match shaded value
       const ci = Math.min(RAMP.length - 1, Math.floor(v * RAMP.length));
@@ -231,12 +240,21 @@ btn.addEventListener("click", () => {
 function fail(text) { msg.textContent = text; msg.hidden = false; }
 
 /* ---------- pointer / touch ---------- */
-const setPointer = e => { mouse.x = e.clientX; mouse.y = e.clientY; };
+let idleT;
+function wake() { ui.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => ui.classList.add("idle"), 2800); }
+const setPointer = e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  ring.style.transform = `translate(${mouse.x}px,${mouse.y}px)`; ring.classList.add("on"); wake();
+};
 cv.addEventListener("pointermove", setPointer);
-cv.addEventListener("pointerdown", setPointer);
-cv.addEventListener("pointerleave", () => { mouse.x = mouse.y = -9999; });
+cv.addEventListener("pointerdown", e => { setPointer(e); ring.classList.add("press"); });
+window.addEventListener("pointerup", () => ring.classList.remove("press"));
+window.addEventListener("pointermove", wake);
+cv.addEventListener("pointerleave", () => { mouse.x = mouse.y = -9999; ring.classList.remove("on"); });
 cv.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") mouse.x = mouse.y = -9999; });
 window.addEventListener("keydown", e => {
+  wake();
+  if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
   if (images.length < 2) return;
   if (e.key === "ArrowRight") showImage((cur + 1) % images.length, true);
   if (e.key === "ArrowLeft") showImage((cur - 1 + images.length) % images.length, true);
@@ -253,6 +271,7 @@ window.addEventListener("resize", () => {
   images = (await Promise.all(IMAGES.map(loadImage))).filter(Boolean);
   if (!images.length) { fail("No images found. Add your photos to the data folder and list their file names at the top of script.js."); return; }
   buildDots();
+  wake();
   showImage(0, false);
   requestAnimationFrame(frame);
 })();
